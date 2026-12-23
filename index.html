@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1f4d3f" />
+    <meta
+      name="description"
+      content="Simulador 3D de irrigação agrícola: pivô central, aspersão convencional, gotejamento, microaspersão e autopropelido com carretel, com cálculos de água, potência, energia e diesel ao vivo."
+    />
+    <title>Irrigação 3D · Simulador de irrigação agrícola</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='24' fill='%231f4d3f'/%3E%3Cpath d='M24 7c5.4 7 9.4 11.4 9.4 16.9a9.4 9.4 0 0 1-18.8 0C14.6 18.4 18.6 14 24 7Z' fill='%237fc6dc'/%3E%3Cpath d='M24 32v-9.5' stroke='%231f4d3f' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M24 26.8c-3.4-.2-5.7-2-6.4-5.2 3.4.2 5.6 1.9 6.4 5.2Z' fill='%23f6f1e5'/%3E%3Cpath d='M24 24.8c3.2-.3 5.3-2 6-5-3.2.2-5.3 1.9-6 5Z' fill='%23f6f1e5'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./css/styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three/three.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app" class="app">
+      <section id="viewport" class="viewport" aria-label="Cena 3D interativa do sistema de irrigação">
+        <canvas id="cena3d" aria-label="Talhão com cultura em linhas e o sistema de irrigação selecionado"></canvas>
+      </section>
+
+      <div class="hud" id="hud">
+        <!-- Marca -->
+        <header class="marca vidro" aria-label="Irrigação 3D, simulador de irrigação agrícola">
+          <div class="marca__simbolo" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="44" height="44">
+              <circle cx="24" cy="24" r="24" fill="#1f4d3f" />
+              <path d="M24 7c5.4 7 9.4 11.4 9.4 16.9a9.4 9.4 0 0 1-18.8 0C14.6 18.4 18.6 14 24 7Z" fill="#7fc6dc" />
+              <path d="M24 32v-9.5" stroke="#1f4d3f" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M24 26.8c-3.4-.2-5.7-2-6.4-5.2 3.4.2 5.6 1.9 6.4 5.2Z" fill="#f6f1e5" />
+              <path d="M24 24.8c3.2-.3 5.3-2 6-5-3.2.2-5.3 1.9-6 5Z" fill="#f6f1e5" />
+            </svg>
+          </div>
+          <div class="marca__texto">
+            <p class="marca__sobre">Simulador de irrigação agrícola</p>
+            <h1 class="marca__titulo">Irrigação <span>3D</span></h1>
+          </div>
+        </header>
+
+        <!-- Estado global -->
+        <div class="estado vidro" id="estadoSimulacao" data-estado="rodando" role="status" aria-live="polite">
+          <span class="estado__ponto" aria-hidden="true"></span>
+          <span id="estadoTexto">Em operação</span>
+        </div>
+
+        <!-- Painel de controles -->
+        <section class="painel painel--controles vidro" id="painelControles" aria-labelledby="tituloControles">
+          <div class="painel__topo">
+            <div>
+              <p class="sobre">Sistema de irrigação</p>
+              <h2 id="tituloControles">Ajustes do sistema</h2>
+            </div>
+            <button
+              type="button"
+              id="btnRecolher"
+              class="btn-recolher"
+              aria-expanded="true"
+              aria-controls="corpoControles"
+              title="Recolher ou abrir os ajustes"
+            >
+              <span id="txtRecolher">Recolher</span>
+              <svg class="btn-recolher__seta" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                <path d="M5 12.5 10 7.5l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="painel__corpo" id="corpoControles">
+            <div class="campo campo--tipo">
+              <label for="sistemaSelect">Sistema</label>
+              <div class="select">
+                <select id="sistemaSelect" aria-label="Sistema de irrigação"></select>
+                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                  <path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+            </div>
+
+            <div class="resumo" aria-live="polite">
+              <div class="resumo__topo">
+                <p class="resumo__nome" id="sistemaNome">Pivô central</p>
+                <span class="resumo__selo" id="sistemaExemplo">Exemplo do relatório</span>
+              </div>
+              <p class="resumo__texto" id="sistemaDescricao"></p>
+              <p class="resumo__solo"><span class="resumo__etiqueta">No solo</span><span id="sistemaNoSolo"></span></p>
+            </div>
+
+            <div class="fonte">
+              <p class="fonte__rotulo">Fonte de energia</p>
+              <div class="fonte__opcoes" role="group" aria-label="Fonte de energia">
+                <button type="button" class="fonte__btn is-active" data-fonte="eletrico" aria-pressed="true">
+                  <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M13.5 2.5 5.5 13.2h5.2l-1.2 8.3 8.5-11.4h-5.3l.8-7.6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+                  <span>Elétrico</span>
+                </button>
+                <button type="button" class="fonte__btn" data-fonte="diesel" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 3.2c3.4 4.4 5.8 7.2 5.8 10.6a5.8 5.8 0 0 1-11.6 0c0-3.4 2.4-6.2 5.8-10.6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+                  <span>Diesel</span>
+                </button>
+              </div>
+              <p class="fonte__nota" id="fonteNota">η_bomba 0,72 · η_motor 0,90 · η_d 1,00</p>
+              <div class="controle fonte__diesel" id="blocoDieselB" hidden>
+                <div class="controle__topo">
+                  <label for="ctrlDieselB">Diesel: consumo específico b</label>
+                  <output class="controle__saida" id="saidaDieselB" for="ctrlDieselB">0,30 L/kWh</output>
+                </div>
+                <input
+                  type="range"
+                  id="ctrlDieselB"
+                  min="0.27"
+                  max="0.41"
+                  step="0.01"
+                  value="0.30"
+                  aria-label="Consumo específico de diesel b, em litros por kWh de eixo"
+                />
+                <div class="controle__limites"><span>0,27 L/kWh</span><span>0,41 L/kWh</span></div>
+              </div>
+            </div>
+
+            <div class="controles" id="controlesDinamicos"></div>
+
+            <p class="escala-nota"><strong>Escala cenográfica.</strong> <span id="notaEscala"></span></p>
+
+            <div class="acoes">
+              <button type="button" id="btnPausar" class="btn btn--primario" aria-pressed="false">
+                <span class="btn__icone btn__icone--pausa" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" width="17" height="17"><rect x="5" y="4" width="3.4" height="12" rx="1" fill="currentColor" /><rect x="11.6" y="4" width="3.4" height="12" rx="1" fill="currentColor" /></svg>
+                </span>
+                <span class="btn__icone btn__icone--play" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" width="17" height="17"><path d="M6.5 4.3v11.4a.8.8 0 0 0 1.2.7l9-5.7a.8.8 0 0 0 0-1.4l-9-5.7a.8.8 0 0 0-1.2.7Z" fill="currentColor" /></svg>
+                </span>
+                <span id="txtPausar">Pausar</span>
+              </button>
+              <button type="button" id="btnReiniciar" class="btn btn--secundario" title="Zerar o tempo de simulação e começar de novo">
+                <span class="btn__icone" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" width="17" height="17"><path d="M4.2 10a5.8 5.8 0 1 0 1.8-4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><path d="M4 4.2v3.9h3.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </span>
+                <span>Reiniciar</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Painel de números -->
+        <aside class="painel painel--painel vidro" id="painelPainel" aria-labelledby="tituloPainel">
+          <div class="painel__topo">
+            <div>
+              <p class="sobre">Números ao vivo</p>
+              <h2 id="tituloPainel">Painel de irrigação</h2>
+            </div>
+            <span class="selo" id="seloPainel" data-condicao="eletrico">Elétrico</span>
+          </div>
+
+          <div class="hero" id="blocoHero">
+            <div class="hero__linha">
+              <span class="hero__rotulo">Altura manométrica H</span>
+              <span class="hero__relogio" title="Tempo de simulação desde o reinício">tempo <strong id="tempoSimulacao">00:00</strong></span>
+            </div>
+            <div class="hero__valor">
+              <strong id="valorH">—</strong><small>mca</small>
+              <span class="hero__equacao" id="heroDetalheH"></span>
+            </div>
+            <div class="hero__mini">
+              <div><span>Hidráulica</span><strong id="heroPh">—</strong></div>
+              <div><span>Eixo</span><strong id="heroPac">—</strong><em id="heroPacCv"></em></div>
+              <div><span>Elétrica</span><strong id="heroPel">—</strong></div>
+            </div>
+          </div>
+
+          <div class="alerta" id="blocoIntensidade">
+            <div class="alerta__icone" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="19" height="19"><path d="M3 12h13M12 7l5 5-5 5M20 5v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </div>
+            <div class="alerta__conteudo">
+              <div class="alerta__topo">
+                <span class="alerta__rotulo" id="intensidadeRotulo">Intensidade de aplicação</span>
+                <strong class="alerta__valor"><span id="intensidadeValor">—</span><small id="intensidadeUnidade">mm/h</small></strong>
+              </div>
+              <p class="alerta__detalhe" id="intensidadeDetalhe"></p>
+              <p class="alerta__criterio" id="intensidadeCriterio"></p>
+              <div class="alerta__solo">
+                <label for="infiltracaoBasica" title="Valor de partida para comparação; ajuste ao laudo do seu solo (0,1 a 60 mm/h).">Infiltração básica do solo</label>
+                <span class="alerta__solo-campo">
+                  <input
+                    type="number"
+                    id="infiltracaoBasica"
+                    inputmode="decimal"
+                    min="0.1"
+                    max="60"
+                    step="0.1"
+                    value="15"
+                    aria-describedby="avisoInfiltracao"
+                  />
+                  <small>mm/h</small>
+                </span>
+              </div>
+              <p class="alerta__risco" id="avisoInfiltracao" role="status" aria-live="polite" hidden></p>
+            </div>
+          </div>
+          <div class="alertas-extras" id="alertasExtras" hidden></div>
+
+          <section class="grupo" aria-labelledby="tituloAgua">
+            <div class="grupo__topo">
+              <h3 id="tituloAgua">Água e tempo</h3>
+              <span class="grupo__info" id="infoArea">— ha</span>
+            </div>
+            <div class="metricas">
+              <article class="metrica">
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 3.2c3.4 4.4 5.8 7.2 5.8 10.6a5.8 5.8 0 0 1-11.6 0c0-3.4 2.4-6.2 5.8-10.6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Vazão total</span><span class="rotulo-curto">Vazão</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorVazao">—</strong><small>m³/h</small></span></div>
+                <p class="metrica__detalhe" id="detalheVazao"></p>
+              </article>
+
+              <article class="metrica">
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 5h16v14H4zM4 12h16M12 5v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Vazão por ha do bloco</span><span class="rotulo-curto">Vazão/ha</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorQha">—</strong><small>m³/h/ha</small></span></div>
+                <p class="metrica__detalhe" id="detalheQha"></p>
+              </article>
+
+              <article class="metrica">
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 15.5h16M6.5 19h11M7.5 11.8c1.1-1.6 2.3-1.6 3.4 0s2.3 1.6 3.4 0 2.3-1.6 3.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><path d="M12 3v4.2M9.8 5.2 12 3l2.2 2.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Lâminas: líquida / bruta</span><span class="rotulo-curto">Lâminas</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorLaminas">—</strong><small>mm</small></span></div>
+                <p class="metrica__detalhe" id="detalheLaminas">líquida / bruta</p>
+              </article>
+
+              <article class="metrica">
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 8.5c1.8-1.6 3.5-1.6 5.3 0s3.5 1.6 5.3 0 3.5-1.6 5.4 0M4 13c1.8-1.6 3.5-1.6 5.3 0s3.5 1.6 5.3 0 3.5-1.6 5.4 0M4 17.5c1.8-1.6 3.5-1.6 5.3 0s3.5 1.6 5.3 0 3.5-1.6 5.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Água por evento</span><span class="rotulo-curto">Volume</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorVolume">—</strong><small>m³</small></span></div>
+                <p class="metrica__detalhe">10 × A × Lg</p>
+              </article>
+
+              <article class="metrica">
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 7.2V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Tempo de irrigação</span><span class="rotulo-curto">Tempo</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorTempo">—</strong><small>h</small></span></div>
+                <p class="metrica__detalhe" id="detalheTempo">Vg ÷ Q</p>
+              </article>
+
+              <article class="metrica">
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 19V5h14v14zM8.5 15.5h7M8.5 11.5h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Água por hectare</span><span class="rotulo-curto">Água/ha</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorAguaHa">—</strong><small>m³/ha</small></span></div>
+                <p class="metrica__detalhe">10 × Lg</p>
+              </article>
+
+            </div>
+          </section>
+
+          <section class="grupo" aria-labelledby="tituloPotencia">
+            <div class="grupo__topo">
+              <h3 id="tituloPotencia">Potência</h3>
+              <span class="grupo__info" id="infoPotencia">η_bomba 0,72 · η_motor 0,90</span>
+            </div>
+            <div class="metricas metricas--3">
+              <article class="metrica">
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 16c2-6 5-9 10-10M9 6l6 0 1 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Hidráulica</span><span class="rotulo-curto">Hidrául.</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorPh">—</strong><small>kW</small></span></div>
+                <p class="metrica__detalhe">9,81·Q·H/3 600</p>
+              </article>
+              <article class="metrica">
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M13.5 2.5 5.5 13.2h5.2l-1.2 8.3 8.5-11.4h-5.3l.8-7.6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Potência de eixo</span><span class="rotulo-curto">Eixo</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorPac">—</strong><small>kW</small></span></div>
+                <p class="metrica__detalhe" id="detalhePac"></p>
+              </article>
+              <article class="metrica">
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12.8 7.4 9.4 12.4h2.7l-.9 4.2 3.4-5h-2.7l.9-4.2Z" fill="currentColor" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Potência elétrica</span><span class="rotulo-curto">Elétrica</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorPel">—</strong><small>kW</small></span></div>
+                <p class="metrica__detalhe" id="detalhePel">Pac ÷ (η_motor·η_d)</p>
+              </article>
+            </div>
+          </section>
+
+          <section class="grupo" aria-labelledby="tituloEnergia">
+            <div class="grupo__topo">
+              <h3 id="tituloEnergia">Energia</h3>
+              <span class="grupo__info" id="infoFonte">Elétrico</span>
+            </div>
+            <div class="metricas metricas--3" id="metricasEnergia">
+              <article class="metrica" data-energia="eletrico">
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12.8 7.4 9.4 12.4h2.7l-.9 4.2 3.4-5h-2.7l.9-4.2Z" fill="currentColor" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Energia por evento</span><span class="rotulo-curto">Evento</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorEEvento">—</strong><small>kWh</small></span></div>
+                <p class="metrica__detalhe">Pel × t</p>
+              </article>
+              <article class="metrica" data-energia="eletrico">
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 5h16v14H4zM4 12h16" fill="none" stroke="currentColor" stroke-width="1.8" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Energia por hectare</span><span class="rotulo-curto">Por ha</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorEHa">—</strong><small>kWh/ha</small></span></div>
+                <p class="metrica__detalhe">E_evento ÷ A</p>
+              </article>
+              <article class="metrica" data-energia="eletrico">
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 15.5h16M7.5 11.8c1.1-1.6 2.3-1.6 3.4 0s2.3 1.6 3.4 0 2.3-1.6 3.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Energia por mm</span><span class="rotulo-curto">Por mm</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorEMm">—</strong><small>kWh/ha/mm</small></span></div>
+                <p class="metrica__detalhe">E_ha ÷ Lg</p>
+              </article>
+
+              <article class="metrica" data-energia="diesel" hidden>
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 3.2c3.4 4.4 5.8 7.2 5.8 10.6a5.8 5.8 0 0 1-11.6 0c0-3.4 2.4-6.2 5.8-10.6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Diesel por hora</span><span class="rotulo-curto">L/h</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorDieselH">—</strong><small>L/h</small></span></div>
+                <p class="metrica__detalhe" id="detalheDieselH">Pac × 0,30 L/kWh de eixo</p>
+              </article>
+              <article class="metrica" data-energia="diesel" hidden>
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 3.2c3.4 4.4 5.8 7.2 5.8 10.6a5.8 5.8 0 0 1-11.6 0c0-3.4 2.4-6.2 5.8-10.6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Diesel por evento</span><span class="rotulo-curto">Evento</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorDieselEvento">—</strong><small>L</small></span></div>
+                <p class="metrica__detalhe">L/h × t</p>
+              </article>
+              <article class="metrica" data-energia="diesel" hidden>
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 3.2c3.4 4.4 5.8 7.2 5.8 10.6a5.8 5.8 0 0 1-11.6 0c0-3.4 2.4-6.2 5.8-10.6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Diesel por hectare</span><span class="rotulo-curto">Por ha</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorDieselHa">—</strong><small>L/ha</small></span></div>
+                <p class="metrica__detalhe">L_evento ÷ A</p>
+              </article>
+              <article class="metrica" data-energia="diesel" hidden>
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 3.2c3.4 4.4 5.8 7.2 5.8 10.6a5.8 5.8 0 0 1-11.6 0c0-3.4 2.4-6.2 5.8-10.6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Diesel por mm</span><span class="rotulo-curto">Por mm</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorDieselMm">—</strong><small>L/mm</small></span></div>
+                <p class="metrica__detalhe">L/ha ÷ Lg</p>
+              </article>
+            </div>
+            <p class="comparativo" id="comparativoEnergia"></p>
+          </section>
+
+          <section class="grupo" aria-labelledby="tituloHidraulica">
+            <div class="grupo__topo">
+              <h3 id="tituloHidraulica">Hidráulica</h3>
+              <span class="grupo__info">H = Δz + p + perdas + margem</span>
+            </div>
+            <div class="metricas">
+              <article class="metrica">
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M4.5 16.5a8 8 0 1 1 15 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><path d="m12 14 4-4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><circle cx="12" cy="14.4" r="1.5" fill="currentColor" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Pressão de serviço</span><span class="rotulo-curto">Pressão</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorPressao">—</strong><small>mca</small></span></div>
+                <p class="metrica__detalhe" id="detalhePressao"></p>
+              </article>
+              <article class="metrica">
+                <div class="metrica__topo">
+                  <span class="metrica__icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 19V5M5 19h14M8 15l3-4 3 2 4-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Perdas + desnível</span><span class="rotulo-curto">Perdas</span></span>
+                </div>
+                <div class="metrica__base"><span class="metrica__valor"><strong id="valorPerdas">—</strong><small>mca</small></span></div>
+                <p class="metrica__detalhe" id="detalhePerdas"></p>
+              </article>
+            </div>
+          </section>
+
+          <details class="formulas" id="formulas">
+            <summary>
+              <span>Como os números são calculados</span>
+              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </summary>
+            <div class="formulas__corpo" id="formulasCorpo"></div>
+          </details>
+
+          <p class="nota-modelo" id="notaModelo">Escala cenográfica de 22 × 22 m · números pelas dimensões reais dos controles · não substitui projeto executivo.</p>
+        </aside>
+
+        <!-- Câmeras e dica -->
+        <div class="dock">
+          <div class="cameras vidro" role="group" aria-label="Câmeras">
+            <button type="button" class="camara is-active" data-camera="livre" aria-pressed="true" title="Câmera livre (tecla 1)">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="2" /><path d="M4.2 12a7.8 7.8 0 0 1 13.4-5.4M19.8 12a7.8 7.8 0 0 1-13.4 5.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><path d="M18.6 3.6v3.2h-3.2M5.4 20.4v-3.2h3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <span>Livre</span>
+            </button>
+            <button type="button" class="camara" data-camera="detalhe" aria-pressed="false" title="Câmera de detalhe do sistema (tecla 2)">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="2" /><path d="m15.6 15.6 4 4M8.3 11h5.4M11 8.3v5.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+              <span>Detalhe</span>
+            </button>
+            <button type="button" class="camara" data-camera="topo" aria-pressed="false" title="Câmera de topo (tecla 3)">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="2" /><path d="M4 12h16M12 5v14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-opacity=".7" /></svg>
+              <span>Topo</span>
+            </button>
+          </div>
+          <p class="hint" id="dicaCamera">Arraste para orbitar · role para aproximar · botão direito move</p>
+        </div>
+      </div>
+
+      <!-- Tela de carregamento -->
+      <div id="carregando" class="carregando" role="status" aria-live="polite">
+        <div class="carregando__emblema" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="58" height="58">
+            <circle cx="24" cy="24" r="24" fill="#f2ebdb" />
+            <path d="M24 7c5.4 7 9.4 11.4 9.4 16.9a9.4 9.4 0 0 1-18.8 0C14.6 18.4 18.6 14 24 7Z" fill="#3d8fad" />
+            <path d="M24 32v-9.5" stroke="#1f4d3f" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M24 26.8c-3.4-.2-5.7-2-6.4-5.2 3.4.2 5.6 1.9 6.4 5.2Z" fill="#f6f1e5" />
+            <path d="M24 24.8c3.2-.3 5.3-2 6-5-3.2.2-5.3 1.9-6 5Z" fill="#f6f1e5" />
+          </svg>
+        </div>
+        <p class="carregando__sobre">Simulador de irrigação agrícola</p>
+        <h2 class="carregando__titulo">Preparando o talhão</h2>
+        <p class="carregando__texto">Montando pivô, aspersores, gotejamento, microaspersão e carretel…</p>
+        <div class="carregando__linha" aria-hidden="true"><span></span></div>
+      </div>
+
+      <!-- Erro de WebGL / inicialização -->
+      <div id="erroWebgl" class="erro" role="alert" hidden>
+        <p class="erro__sobre">Irrigação 3D</p>
+        <h2>Não foi possível abrir a cena 3D</h2>
+        <p id="erroMensagem">O navegador não conseguiu iniciar o WebGL.</p>
+        <p class="erro__dica">
+          Verifique se o WebGL está ativado e se a página foi aberta por um servidor HTTP local
+          (por exemplo, <code>python3 -m http.server</code>). Depois recarregue a página.
+        </p>
+      </div>
+
+      <noscript>
+        <div class="erro">
+          <h2>JavaScript necessário</h2>
+          <p>Ative o JavaScript para rodar o simulador de irrigação.</p>
+        </div>
+      </noscript>
+    </div>
+
+    <script>
+      // Coleta erros para diagnóstico local e troca a tela de carregamento por
+      // uma orientação clara se os módulos não carregarem (por exemplo, file://).
+      window.__errosSimulador = [];
+      window.addEventListener(
+        'error',
+        function (evento) {
+          var alvo = evento.target;
+          var texto =
+            evento.message ||
+            (alvo && alvo.src ? 'Falha ao carregar ' + alvo.src : 'Erro ao carregar recurso');
+          window.__errosSimulador.push(texto);
+          if (document.documentElement.dataset.ready) return;
+          var carregando = document.getElementById('carregando');
+          var erro = document.getElementById('erroWebgl');
+          var mensagem = document.getElementById('erroMensagem');
+          if (carregando && erro) {
+            carregando.hidden = true;
+            erro.hidden = false;
+            if (mensagem) {
+              mensagem.textContent =
+                'Os módulos do simulador não foram carregados. Abra a pasta por um servidor HTTP local, como python3 -m http.server.';
+            }
+          }
+        },
+        true,
+      );
+      window.addEventListener('unhandledrejection', function (evento) {
+        var motivo = evento.reason;
+        window.__errosSimulador.push(String((motivo && motivo.message) || motivo));
+      });
+    </script>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
